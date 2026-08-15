@@ -1,0 +1,39 @@
+Give this project a glassmorphism dashboard UI matching this exact design system — reuse these tokens and techniques as-is, don't reinterpret them:
+
+Fonts: No custom webfont. Body text: 'Segoe UI', system-ui, -apple-system, sans-serif. Data/code/SHAs/paths: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace. Base size 14px.
+
+Color tokens (CSS custom properties, light theme on bare :root, dark theme both behind @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) } and :root[data-theme="dark"] so an explicit toggle wins both directions):
+
+
+/* light */
+--bg: #f3f4f7;
+--text-primary: #14171a; --text-secondary: #52565c; --text-muted: #8a8e96;
+--glass-bg: rgba(255,255,255,0.62); --glass-bg-strong: rgba(255,255,255,0.85);
+--glass-border: rgba(20,23,26,0.09); --glass-border-hover: rgba(20,23,26,0.18);
+--surface-hover: rgba(20,23,26,0.045); --popover-bg: rgba(255,255,255,0.97);
+--accent: #0f8f83; --accent-grad: linear-gradient(135deg,#17b8a9 0%,#0b7a70 100%);
+--accent-soft: rgba(15,143,131,0.1); --accent-shadow: rgba(15,143,131,0.24);
+--ok: #16a34a; --warn: #c8790a; --fail: #dc2626; --run: var(--accent);
+(each with a *-soft rgba variant at ~0.12 alpha for badge backgrounds)
+
+/* dark — same variable names, roughly: */
+--bg: #07080a; --text-primary: #eef1f2; --text-muted: #5e6469;
+--glass-bg: rgba(255,255,255,0.04); --glass-border: rgba(255,255,255,0.09);
+--accent: #2dd4bf; --ok: #4ade80; --warn: #fbbf24; --fail: #f87171;
+Swap the accent hue (#0f8f83 teal here) to fit the new project, but keep the same structure: a saturated accent for light mode, a lighter/brighter version for dark mode, everything else neutral gray-black/gray-white.
+
+The glass effect itself:
+
+
+.glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  box-shadow: 0 2px 6px rgba(20,23,30,0.06), 0 18px 40px -18px rgba(20,23,30,0.22);
+  backdrop-filter: blur(20px) saturate(160%);
+}
+Page background is a plain color plus one or two soft radial-gradients tinted with the accent at low opacity, background-attachment: fixed, sitting behind the glass panels so the blur has something to pick up.
+
+Component conventions to carry over: pill-shaped status badges/chips (border-radius: 999px, soft-tinted background + saturated text in the same hue), a left icon-rail nav with active-row highlighting, panel headers as uppercase 12.5px letter-spaced labels, a primary button using the accent gradient with dark text on top (not white), a secondary "ghost" button with just a border, and collapsible <details> sections for technical/advanced content that auto-open only when something needs attention.
+
+Build both themes from the start, not just one.

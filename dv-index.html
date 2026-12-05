@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data validation review</title>
+<style>
+/* VOICE: the GDW Use Cases Manager itself, a calm internal tool; nothing new to learn.
+   IDEA: a reconciliation sheet: what the use case holds, next to what the reference data allows.
+   PICTURE: the review grid, with current value (red) beside corrected value (green).
+   COLOUR and TYPE: the app's white ground, corporate green headers, black ink; Segoe UI / Inter.
+   LAYOUT: the app's sidebar + page; run bar, summary, attribute breakdown, review grid, change log. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f6f4,#0d0f0e);--panel:light-dark(#fff,#161a18);--side:light-dark(#eef2ef,#111412);
+--ink:light-dark(#111614,#e9eeeb);--mute:light-dark(#5b6661,#9aa6a0);--line:light-dark(#dde4e0,#2a302d);
+--g:#138a4b;--gd:light-dark(#0e6b3a,#3fcf7f);--gl:light-dark(#e4f3ea,#16301f);--hd:#15834a;
+--bad:light-dark(#b42318,#ff8a80);--badl:light-dark(#fdecea,#3a1816);--warn:light-dark(#9a6700,#f5c45a);--warnl:light-dark(#fff4d6,#33290f);
+--info:light-dark(#2155a3,#8ab4ff);--infol:light-dark(#e7effc,#172338)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",Inter,system-ui,sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+aside{background:var(--side);border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;gap:10px;align-items:center;font-weight:600;margin:0 6px 22px;line-height:1.2}
+.brand svg{flex:none}
+nav a{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:10px;color:var(--ink);text-decoration:none;opacity:.85}
+nav a:hover{background:var(--gl);opacity:1}
+nav a.on{background:var(--gl);color:var(--gd);font-weight:600;opacity:1;box-shadow:inset 0 0 0 1px light-dark(#bfe3cc,#24553a)}
+nav a i{width:18px;height:18px;border:1.6px solid currentColor;border-radius:4px;flex:none;opacity:.7}
+nav a .new{margin-left:auto;font-size:11px;background:var(--g);color:#fff;border-radius:99px;padding:1px 7px;font-weight:600}
+main{padding:0 clamp(16px,3vw,36px) 120px}
+.top{display:flex;align-items:center;gap:16px;padding:16px 0;flex-wrap:wrap}
+.crumb{color:var(--mute)}.crumb b{color:var(--ink);font-weight:600}
+.top .search{margin-left:auto;width:min(320px,100%);padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.who{display:flex;gap:8px;align-items:center;color:var(--mute)}.who span{background:var(--gl);color:var(--gd);border-radius:99px;padding:5px 8px;font-weight:700;font-size:12px}
+.eyebrow{color:var(--gd);font-weight:600;font-size:13px;margin-top:18px}
+h1{font-size:34px;line-height:1.1;margin:6px 0 6px;font-weight:600}
+h2{font-size:19px;margin:0 0 4px;font-weight:600}
+.lede{color:var(--mute);margin:0 0 18px;max-width:80ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
+.row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.row.sp{justify-content:space-between;align-items:center}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+select,input[type=text],input[type=number],textarea{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);min-height:38px}
+:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 14px;min-height:38px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--g)}
+a.btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
+a{color:var(--gd)}
+table.g td.nw{white-space:nowrap}
+#optGrid td{white-space:nowrap}
+.btn.p{background:var(--g);border-color:var(--g);color:#fff}.btn.p:hover{background:#0f7740}
+.btn.s{min-height:30px;padding:4px 10px;font-size:13px}
+.btn.l{border:0;background:none;color:var(--gd);padding:4px 6px;min-height:0}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0 0}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--mute);font-size:13px}
+.kpi.hot b{color:var(--bad)}.kpi.ok b{color:var(--gd)}
+.bars{display:grid;gap:6px;margin-top:10px}
+.bar{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr) 56px;gap:12px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent;background:none;text-align:left}
+.bar:hover,.bar.on{background:var(--gl);border-color:light-dark(#bfe3cc,#24553a)}
+.bar .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .trk{height:12px;display:flex;border-radius:3px;overflow:hidden;background:var(--bg)}
+.bar .n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:13px;margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.c-nl{background:#d14b3f}.c-fm{background:#2f9e5e}.c-in{background:#d8a21e}.c-ms{background:#7d8a84}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:10px 14px;cursor:pointer;color:var(--mute);border-bottom:2px solid transparent;font-weight:600}
+.tabs button.on{color:var(--gd);border-color:var(--g)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);border-radius:99px;padding:4px 12px;background:var(--panel);cursor:pointer;font-size:13px}
+.chip.on{background:var(--gl);border-color:var(--g);color:var(--gd);font-weight:600}
+.scroll{overflow-x:auto}
+table.g{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
+table.g th{background:var(--hd);color:#fff;text-align:left;font-weight:600;padding:10px;white-space:nowrap;position:sticky;top:0;cursor:pointer;user-select:none}
+table.g th:first-child{border-top-left-radius:8px}table.g th:last-child{border-top-right-radius:8px}
+table.g th.nos{cursor:default}
+table.g td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.g tr:hover td{background:light-dark(#f6faf7,#1b201d)}
+table.g tr.sel td{background:var(--gl)}
+table.g td.num{text-align:right;font-variant-numeric:tabular-nums}
+table.g select{min-height:32px;padding:4px 8px;max-width:240px}
+.cb{width:18px;height:18px;accent-color:var(--g)}
+.v{display:inline-block;border-radius:6px;padding:2px 8px;font-weight:600;white-space:pre}
+.v.bad{background:var(--badl);color:var(--bad)}.v.good{background:var(--gl);color:var(--gd)}
+.v.blank{background:var(--bg);color:var(--mute);font-style:italic;font-weight:400}
+.tag{display:inline-block;font-size:12px;border-radius:99px;padding:2px 9px;font-weight:600;white-space:nowrap}
+.t-nl{background:var(--badl);color:var(--bad)}.t-fm{background:var(--gl);color:var(--gd)}.t-in{background:var(--warnl);color:var(--warn)}.t-ms{background:var(--bg);color:var(--mute)}
+.st-pending{color:var(--warn)}.st-applied{color:var(--gd)}.st-exception{color:var(--info)}.st-clarify{color:var(--bad)}
+.conf{display:inline-flex;gap:6px;align-items:center;font-variant-numeric:tabular-nums}
+.conf i{width:40px;height:6px;border-radius:3px;background:var(--bg);overflow:hidden;display:inline-block}
+.conf i b{display:block;height:100%;background:var(--g)}
+.pager{display:flex;gap:12px;justify-content:flex-end;align-items:center;color:var(--mute);padding-top:10px;flex-wrap:wrap}
+.empty{padding:36px;text-align:center;color:var(--mute)}
+.bulk{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:light-dark(#111614,#f0f4f1);color:light-dark(#fff,#111);border-radius:12px;padding:10px 14px;display:none;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:20;flex-wrap:wrap;width:max-content;max-width:calc(100vw - 24px)}
+.bulk.show{display:flex}
+.bulk select{background:transparent;color:inherit;border-color:rgba(127,127,127,.5)}
+.bulk select option{color:#111}
+.bulk .btn{background:transparent;color:inherit;border-color:rgba(127,127,127,.5)}
+.bulk .btn.p{background:var(--g);color:#fff;border-color:var(--g)}
+.bulk label{display:flex;gap:6px;align-items:center;font-size:13px}
+.ovl{position:fixed;inset:0;background:rgba(10,14,12,.45);display:none;z-index:30}
+.ovl.show{display:block}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,calc(100vw - 24px));max-height:calc(100vh - 40px);overflow:auto;background:var(--panel);border-radius:14px;padding:22px;z-index:31;display:none;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal.show{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100vw);background:var(--panel);z-index:31;transform:translateX(105%);transition:transform .2s;overflow:auto;padding:22px;box-shadow:-10px 0 40px rgba(0,0,0,.2)}
+.drawer.show{transform:none}
+@media(prefers-reduced-motion:reduce){.drawer{transition:none}}
+.kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:6px 12px;margin:12px 0 16px}
+.kv dt{color:var(--mute)}.kv dd{margin:0}
+.opt{display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--g);background:var(--gl)}
+.opt small{margin-left:auto;color:var(--gd);font-weight:600}
+.toast{position:fixed;right:18px;bottom:18px;background:var(--ink);color:var(--panel);padding:12px 16px;border-radius:10px;z-index:40;display:none;gap:14px;align-items:center;max-width:calc(100vw - 36px)}
+.toast.show{display:flex}.toast button{background:none;border:0;color:#5ee39a;font-weight:700;cursor:pointer}
+.note{font-size:13px;color:var(--mute)}
+.err{color:var(--bad);font-size:13px;min-height:18px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sw{position:relative;width:36px;height:20px;border-radius:99px;background:var(--line);border:0;cursor:pointer;vertical-align:middle}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.sw.on{background:var(--g)}.sw.on::after{left:18px}
+.page{display:none}.page.show{display:block}
+.sample{font-size:12px;color:var(--mute);margin:-8px 0 14px}
+@media(max-width:900px){.app{grid-template-columns:1fr}aside{flex-direction:row;overflow-x:auto;padding:8px}.brand{display:none}nav{display:flex;gap:4px}nav a{white-space:nowrap;padding:8px 10px;flex:none}nav a i{display:none}.bar{grid-template-columns:minmax(0,1fr) 90px 40px}.grid2{grid-template-columns:1fr}}
+
+.board{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px}
+.zone{border:1.5px dashed var(--line);border-radius:12px;padding:10px;min-height:70px;background:var(--panel);transition:background .15s,border-color .15s;cursor:default}
+.zone.ready{border-color:light-dark(#9fd3b2,#2c6a47);cursor:pointer}.zone.over,.zone.ready:hover{border-color:var(--g);background:var(--gl)}
+.zone.src{background:var(--bg);min-height:220px}
+.zh{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:8px}.zh span{color:var(--mute);font-size:12.5px;white-space:nowrap}
+.zc{display:flex;flex-wrap:wrap;gap:6px}
+.targets{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.vc{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:99px;padding:4px 5px 4px 10px;background:var(--panel);cursor:grab;font-weight:600;min-height:34px;max-width:100%}
+.vc>i{width:8px;height:8px;border-radius:50%;flex:none}
+.vc>b{background:var(--bg);border-radius:99px;padding:1px 8px;font-size:12px}
+.vc.sg{border-style:dashed;border-color:var(--g)}.vc.mp{border-color:var(--g);background:var(--gl)}
+.vc.on{outline:2px solid var(--g);outline-offset:2px}
+.hint{font-weight:400;color:var(--mute);font-size:12px}
+.special{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.special .zone{min-height:64px}
+.bfoot{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.attrpick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tri{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px;align-items:start}
+.prog{height:8px;border-radius:99px;background:var(--bg);overflow:hidden;margin:6px 0 16px}.prog b{display:block;height:100%;background:var(--g);transition:width .3s}
+.tcard{border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 8px 30px rgba(0,0,0,.07);animation:tin .25s}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){.tcard{animation:none}}
+.swap{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:center;margin:18px 0 10px}
+.swap>div{border-radius:12px;padding:16px;text-align:center;font-size:clamp(20px,3vw,30px);font-weight:700;overflow-wrap:anywhere;white-space:pre-wrap}
+.swap .from{background:var(--badl);color:var(--bad)}.swap .to{background:var(--gl);color:var(--gd)}
+.swap small{display:block;font-size:12px;font-weight:600;opacity:.85;margin-bottom:4px}
+.okeys{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
+.okeys button{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;cursor:pointer;min-height:40px}
+.okeys button.on{border-color:var(--g);background:var(--gl);color:var(--gd);font-weight:700}
+kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-bottom-width:2px;border-radius:5px;padding:0 4px;margin-right:6px;opacity:.6}
+.tside{border:1px solid var(--line);border-radius:12px;padding:14px;font-size:13px}.tside ul{padding-left:18px;margin:8px 0}.tside li{margin:4px 0}
+.acards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:12px}
+.acard{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.acard.off{opacity:.55}
+.acard.add{border:1.5px dashed var(--g);align-items:center;justify-content:center;min-height:180px;cursor:pointer;color:var(--gd);font-weight:600;background:none;font-size:15px}
+.badges{display:flex;gap:6px;flex-wrap:wrap}.badges a{text-decoration:none}
+.oc{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:var(--panel);cursor:grab;font-size:13px}
+.oc em{font-style:normal;color:var(--gd);font-size:11px}
+.oc.off{text-decoration:line-through;color:var(--mute);background:var(--bg)}
+.oc.over{border-color:var(--g);box-shadow:-3px 0 0 var(--g)}
+.oc:hover{border-color:var(--g)}
+.acard form{display:flex;gap:6px}.acard form input{flex:1;min-height:34px}
+@media(max-width:900px){.board,.tri{grid-template-columns:1fr}.swap{grid-template-columns:1fr}.swap>span{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="7" fill="#138a4b"/><path d="M8 20l5-10 4 7 2-3 3 6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linejoin="round"/></svg>GDW Use Cases<br>Manager</div>
+  <nav>
+    <a href="#home"><i></i>Home</a>
+    <a href="#use-cases"><i></i>Use cases</a>
+    <a href="#deps"><i></i>Data Dependencies</a>
+    <a href="#risks"><i></i>Risks and blockers</a>
+    <a href="#connections"><i></i>Connections</a>
+    <a href="#analytics"><i></i>Analytics</a>
+    <a href="#master-reference" data-p="master-reference"><i></i>Master Reference</a>
+    <a href="#validation" data-p="validation"><i></i>Data validation<span class="new">New</span></a>
+    <a href="#history"><i></i>Version history</a>
+  </nav>
+</aside>
+<main>
+  <div class="top"><div class="crumb">Home / <b id="crumb">Data validation</b></div><input class="search" placeholder="Search by name, team, or ID" aria-label="Search"><div class="who"><span>BK</span>Poweruser</div></div>
+
+  <!-- ===================== VALIDATION ===================== -->
+  <section class="page" id="p-validation">
+    <div class="eyebrow">Reference data</div>
+    <h1>Data validation review</h1>
+    <p class="lede">Check every existing use case against the configured values in Master Reference. Review what each field holds next to what is expected, choose the corrected value, then apply one at a time or in bulk. Every applied change is logged and can be undone.</p>
+    <p class="sample">Prototype with sample use cases and reference data.</p>
+
+    <div class="card">
+      <div class="row">
+        <label class="f">Attributes<select id="runAttr"></select></label>
+        <label class="f">List<select id="runList"><option value="">All lists</option><option>main</option><option>pipeline</option></select></label>
+        <label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);padding-bottom:9px"><input type="checkbox" class="cb" id="runInactive" checked>Flag values that use inactive options</label>
+        <button class="btn p" id="runBtn" style="margin-left:auto">Run validation</button>
+      </div>
+      <div class="note" id="runMeta" style="margin-top:10px"></div>
+      <div class="kpis" id="kpis"></div>
+    </div>
+
+    <div class="card" id="breakCard">
+      <div class="row sp"><div><h2>Where the mismatches are</h2><div class="note">Open items by attribute. Select one to filter the review grid.</div></div><button class="btn s" id="clearAttr">Show all attributes</button></div>
+      <div class="bars" id="bars"></div>
+      <div class="legend"><span><i class="c-nl"></i>Not in configured list</span><span><i class="c-fm"></i>Formatting only (case, spaces)</span><span><i class="c-in"></i>Uses an inactive option</span><span><i class="c-ms"></i>Missing required value</span></div>
+    </div>
+
+    <div class="card">
+      <div class="row sp"><div><h2>Review and correct</h2><div class="note" id="gridNote"></div></div>
+        <div class="row" style="align-items:center"><input type="text" id="q" placeholder="Filter by use case, ID or value" aria-label="Filter" style="width:240px">
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="cb" id="showRes">Show resolved</label></div></div>
+      <div class="tabs" role="tablist"><button data-v="board" class="on">Map values <span class="note" id="cntB"></span></button><button data-v="triage">Triage one by one</button><button data-v="value">Table by value <span class="note" id="cntV"></span></button><button data-v="record">Table by record <span class="note" id="cntR"></span></button><button data-v="log">Change log <span class="note" id="cntL"></span></button></div>
+      <div class="chips" id="issueChips" style="margin-bottom:12px"></div>
+      <div id="gridWrap"></div>
+    </div>
+  </section>
+
+  <!-- ===================== MASTER REFERENCE ===================== -->
+  <section class="page" id="p-master-reference">
+    <div class="eyebrow">Reference data</div>
+    <h1>Master Reference</h1>
+    <p class="sample" style="margin-top:0">Prototype with sample reference data.</p>
+    <div class="card">
+      <div class="row sp"><div><h2>Metadata configuration</h2><div class="note">One card per attribute. Select an option to deactivate or reactivate it, drag options to reorder, type to add one. Attributes and options are deactivated, never deleted.</div></div>
+        <div class="row"><a class="btn" href="#validation">Validate and clean up</a><button class="btn p" id="newAttrBtn">New attribute</button></div></div>
+      <div class="scroll" style="margin-top:12px" id="attrGrid"></div>
+    </div>
+    <details class="card">
+      <summary style="cursor:pointer"><h2 style="display:inline">All options as a table</h2> <span class="note">with audit columns, ordering and the classic add-option form</span></summary><div style="margin-top:12px"></div>
+      <div class="note" style="margin-bottom:12px">Options can be deactivated, never deleted. A deactivated option can name its replacement, which validation then suggests. Aliases are values that are mapped to the option automatically when use cases are loaded or created.</div>
+      <div class="row">
+        <label class="f" style="flex:2">Attribute<select id="optAttr"></select></label>
+        <label class="f" style="flex:3">New option<input type="text" id="optVal"></label>
+        <label class="f" style="width:90px">Order<input type="number" id="optOrd" min="1" value="1"></label>
+        <button class="btn p" id="addOpt">Add option</button>
+      </div>
+      <div class="err" id="optErr"></div>
+      <div class="row sp" style="margin:4px 0 10px"><span class="note" id="optCount"></span><label class="f" style="flex-direction:row;align-items:center;gap:8px">Show<select id="optFilter" style="width:280px"></select></label></div>
+      <div id="optGrid"></div>
+    </details>
+  </section>
+</main>
+</div>
+
+<div class="bulk" id="bulk"></div>
+<div class="ovl" id="ovl"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+<div class="drawer" id="drawer" role="dialog" aria-modal="true"></div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;const pick=a=>a[Math.floor(rnd()*a.length)];
+const ME='Balasubramanian Kalaiarasan',T0='06/11/2026, 13:08:47';
+const fmt=d=>d.toLocaleDateString('en-GB')+', '+d.toLocaleTimeString('en-GB');
+const norm=s=>String(s??'').toLowerCase().replace(/[^a-z0-9&/]+/g,' ').trim();
+const ISS={nl:'Not in list',fm:'Formatting',in:'Inactive option',ms:'Missing'};
+const STL={pending:'Pending review',applied:'Applied',exception:'Kept as is',clarify:'Needs clarification'};
+
+/* ---------- sample reference data ---------- */
+const SEED=[
+['Adhoc analysis and custom report generation','adhoc_analysis',1,'single',['Yes','No'],['Y','N','yes','YES','No ','TBC']],
+['Attribute Mapping Status','attr_mapping_status',1,'single',['Not Started','In Progress','Completed'],['Not started','In progress','Complete','Done','WIP']],
+['Build Interlock Status','build_interlock_status',0,'single',['N/A','Y','Interlocked','Pending'],['NA','n/a','Interlock','pending','Yes']],
+['Business Area','business_area',1,'single',['CC&SS','Everyday Banking','Consumer Credit','Business Banking','Mortgages','Wealth'],['CCSS','Everyday banking','Consumer credit ','Retail','BB']],
+['Consumption pattern','consumption_pattern',0,'multi',['MI Reporting','Portfolio Reporting','Regulatory Reporting','Product Maintenance/Operational','Business Event Creation','Modelling','Product Pricing'],['Regulatory','MI reporting','Modeling','Pricing','Regulatory Reporting; Modeling']],
+['Customer impact if switched off','customer_impact',1,'single',['Low','Moderate','High','Critical'],['Medium','moderate','Hi','Severe']],
+['Data classification','data_classification',1,'single',['Public','Internal','Confidential','Restricted','Secret'],['Confidential ','Highly Confidential','internal','Secret']],
+['Delivery status','delivery_status',0,'single',['Backlog','In Development','UAT','Live','Decommissioned','Retired'],['In Dev','Production','Go-live','Retired']]];
+const INACTIVE={Secret:'Restricted',Retired:'Decommissioned'};
+const SYN={y:'yes',n:'no',na:'n/a',wip:'in progress',done:'completed',complete:'completed',medium:'moderate',hi:'high','in dev':'in development',production:'live','go live':'live',modeling:'modelling',interlock:'interlocked',regulatory:'regulatory reporting',pricing:'product pricing'};
+let attrs=[],opts=[],ucs=[],findings=[],log=[],decisions={},groupPick={},lastRun=null,oid=1,batchN=0;
+SEED.forEach(([name,field,req,type,o],i)=>{const a={id:'A'+(i+1),name,field,req:!!req,type,lists:['main','pipeline'],desc:'',active:true};attrs.push(a);
+  o.forEach((v,j)=>opts.push({id:oid++,attr:a.id,value:v,active:!INACTIVE[v],order:j+1,aliases:[],repl:INACTIVE[v]||'',cb:ME,co:T0,ub:ME,uo:T0}))});
+const NAMES=['Business Batch Deceased Customers > 12 months with ISAs','Business Batch Deceased Wealth POA – BW2280','Business Batch POA revoked prev week – BW1520','Business Batch UKPB change of address report – BW24511/BW24510','Business Batch WLN Term Loan Rep 10','Business Batch WLN Term Loan Rep 11','Outcome Testing Allocation Data','Mortgage arrears daily feed','Credit card limit change MI','Savings rate change impact','Complaints root cause dashboard','Fraud case volumes weekly','Collections strategy segment file','Branch footfall forecast','Payments exception report','Overdraft usage monthly MI','Consumer Duty fair value pack','Vulnerable customer flag extract','ISA subscription tracker','Pricing model input dataset','KYC refresh backlog','Dormant account review','Direct debit failure analysis','Mortgage retention offers','Business lending pipeline','Wealth adviser productivity','Card dispute ageing','Regulatory capital feed – IRB','Customer contact preferences','Cheque imaging volumes'];
+const SUF=['',' v2',' – daily',' – monthly',' (legacy)'];
+for(let i=0;i<126;i++){const id='UC_'+String(150+i*6+(i%5)).padStart(5,'0');const nm=i<7?NAMES[i]:NAMES[(i*7)%NAMES.length]+SUF[i%5];
+  const v={};attrs.forEach((a,k)=>{const good=opts.filter(o=>o.attr===a.id&&o.active),r=rnd();const bad=SEED[k][5];
+    v[a.id]=r<.8?pick(good).value:r<.95?pick(bad):(a.req?'':pick(good).value)});
+  ucs.push({id,list:i%6===5?'pipeline':'main',name:nm,v})}
+
+/* ---------- validation engine (mirror this on the server) ---------- */
+function lev(a,b){const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function suggestOne(a,raw,flagInactive){
+  const all=opts.filter(o=>o.attr===a.id),act=all.filter(o=>o.active),n=norm(raw);
+  const ex=all.find(o=>o.value===raw);
+  if(ex&&ex.active)return null;
+  if(ex&&!ex.active){if(!flagInactive)return null;const r=act.find(o=>o.value===ex.repl);return{issue:'in',sug:r?r.value:'',conf:r?95:0,why:r?'Configured replacement for the inactive option':'Inactive option with no replacement configured'}}
+  let o=act.find(x=>norm(x.value)===n);if(o)return{issue:'fm',sug:o.value,conf:100,why:'Same value apart from case, spacing or punctuation'};
+  o=act.find(x=>x.aliases.some(al=>norm(al)===n));if(o)return{issue:'nl',sug:o.value,conf:97,why:'Saved alias from an earlier correction'};
+  if(SYN[n]){o=act.find(x=>norm(x.value)===SYN[n]);if(o)return{issue:'nl',sug:o.value,conf:90,why:'Common abbreviation or synonym'}}
+  o=act.find(x=>n.length>=3&&(norm(x.value).startsWith(n)||n.startsWith(norm(x.value))));if(o)return{issue:'nl',sug:o.value,conf:80,why:'Partial match on the configured value'};
+  let best=null,bs=0;act.forEach(x=>{const t=norm(x.value),s=1-lev(n,t)/Math.max(n.length,t.length);if(s>bs){bs=s;best=x}});
+  if(best&&bs>=.55)return{issue:'nl',sug:best.value,conf:Math.round(bs*85),why:'Closest spelling among configured values'};
+  return{issue:'nl',sug:'',conf:0,why:'No close match. Choose a value, keep it as an exception, or add it as a new option'};
+}
+function check(a,raw,flagInactive){
+  if(String(raw??'').trim()==='')return a.req?{issue:'ms',sug:'',conf:0,why:'Required attribute has no value'}:null;
+  if(a.type!=='multi')return suggestOne(a,raw,flagInactive);
+  const parts=String(raw).split(/[;|]/).map(s=>s.trim()).filter(Boolean),res=parts.map(p=>suggestOne(a,p,flagInactive));
+  if(res.every(r=>!r))return null;
+  const sugParts=parts.map((p,i)=>res[i]?res[i].sug:p);const fixable=sugParts.every(Boolean),r0=res.find(Boolean);
+  return{issue:r0.issue,sug:fixable?sugParts.join('; '):'',conf:fixable?Math.min(...res.filter(Boolean).map(r=>r.conf)):0,why:'Multi-value field: '+r0.why.toLowerCase()};
+}
+const dkey=(uc,a,v)=>uc+'|'+a+'|'+v;
+function runValidation(){
+  const sa=$('#runAttr').value,sl=$('#runList').value,fi=$('#runInactive').checked;
+  const keep=findings.filter(f=>f.status==='applied');let fields=0,n=0;const scope=ucs.filter(u=>!sl||u.list===sl);
+  const fresh=[];scope.forEach(u=>attrs.filter(a=>a.active&&(!sa||a.id===sa)&&a.lists.includes(u.list)).forEach(a=>{fields++;const cur=u.v[a.id]??'',r=check(a,cur,fi);
+    if(r)fresh.push({id:'F'+(++n),uc:u,a,cur,...r,pick:r.sug,status:decisions[dkey(u.id,a.id,cur)]||'pending'})}));
+  findings=fresh.concat(keep.map(f=>({...f,id:'F'+(++n)})));
+  lastRun={at:new Date(),ucs:scope.length,fields,scope:sa?attrs.find(a=>a.id===sa).name:'All attributes',list:sl||'All lists'};
+  selV.clear();selR.clear();page=0;render();
+}
+
+/* ---------- state + render ---------- */
+let view='board',fAttr='',fIssue='',page=0,sortK='',sortD=1;const selV=new Set(),selR=new Set();const PS=25;
+const open=f=>f.status==='pending'||f.status==='clarify';
+const optsFor=a=>opts.filter(o=>o.attr===a.id&&o.active).sort((x,y)=>x.order-y.order);
+function visible(){const q=norm($('#q').value),res=$('#showRes').checked;
+  return findings.filter(f=>(res||open(f))&&(!fAttr||f.a.id===fAttr)&&(!fIssue||f.issue===fIssue)&&(!q||norm(f.uc.id+' '+f.uc.name+' '+f.cur+' '+f.a.name).includes(q)))}
+function groups(list){const m=new Map();list.forEach(f=>{const k=f.a.id+'|'+f.cur;if(!m.has(k))m.set(k,{k,a:f.a,cur:f.cur,issue:f.issue,sug:f.sug,conf:f.conf,why:f.why,items:[]});m.get(k).items.push(f)});
+  return[...m.values()].map(g=>({...g,n:g.items.length,nOpen:g.items.filter(open).length,pick:groupPick[g.k]??g.sug}))}
+function render(){renderKpis();renderBars();renderGrid();renderBulk();renderAttrGrid();renderOptGrid()}
+function renderKpis(){
+  if(!lastRun){$('#runMeta').textContent='Validation has not been run yet in this session.';$('#kpis').innerHTML='';return}
+  const op=findings.filter(open),auto=op.filter(f=>f.conf>=90),res=findings.filter(f=>!open(f)),bad=new Set(op.map(f=>f.uc.id+'|'+f.a.id)).size;
+  $('#runMeta').textContent=`Last run ${fmt(lastRun.at)} by ${ME} · ${lastRun.scope} · ${lastRun.list} · ${attrs.filter(a=>a.active).length} attributes, ${opts.filter(o=>o.active).length} active options`;
+  const pct=lastRun.fields?Math.round((lastRun.fields-bad)/lastRun.fields*1000)/10:100;
+  $('#kpis').innerHTML=[['Use cases checked',lastRun.ucs],['Fields checked',lastRun.fields],[pct+'%','Fields within configured values','ok'],['Open mismatches',op.length,'hot'],['High-confidence fixes',auto.length],['Resolved this session',res.length]]
+    .map(([a,b,c])=>typeof b==='number'?`<div class="kpi ${c||''}"><b>${b.toLocaleString()}</b><span>${a}</span></div>`:`<div class="kpi ${c||''}"><b>${a}</b><span>${b}</span></div>`).join('');
+}
+function renderBars(){const op=findings.filter(open);
+  const rows=attrs.map(a=>{const fs=op.filter(f=>f.a.id===a.id),c={nl:0,fm:0,in:0,ms:0};fs.forEach(f=>c[f.issue]++);return{a,c,n:fs.length}}).filter(r=>r.n).sort((x,y)=>y.n-x.n);
+  const max=Math.max(1,...rows.map(r=>r.n));
+  $('#bars').innerHTML=rows.length?rows.map(r=>`<button class="bar ${fAttr===r.a.id?'on':''}" data-a="${r.a.id}"><span class="t" title="${esc(r.a.name)}">${esc(r.a.name)}</span><span class="trk" style="width:${r.n/max*100}%">${['nl','fm','in','ms'].map(k=>r.c[k]?`<span class="c-${k}" style="width:${r.c[k]/r.n*100}%" title="${ISS[k]}: ${r.c[k]}"></span>`:'').join('')}</span><span class="n">${r.n}</span></button>`).join('')
+    :`<div class="empty">${lastRun?'No open mismatches. Every checked field is within the configured values.':'Run validation to see mismatches by attribute.'}</div>`;
+  $('#clearAttr').style.visibility=fAttr?'visible':'hidden';
+}
+const vchip=v=>String(v).trim()===''?'<span class="v blank">(blank)</span>':`<span class="v bad">${esc(v)}</span>`;
+const conf=c=>c?`<span class="conf"><i><b style="width:${c}%"></b></i>${c}%</span>`:'<span class="note">none</span>';
+const sel=(a,val,attr)=>`<select ${attr} aria-label="Corrected value"><option value="">Choose value</option>${optsFor(a).map(o=>`<option ${o.value===val?'selected':''}>${esc(o.value)}</option>`).join('')}${val&&!optsFor(a).some(o=>o.value===val)?`<option selected>${esc(val)}</option>`:''}</select>`;
+function sortRows(rows,cols){if(!sortK)return rows;const c=cols.find(c=>c.k===sortK);if(!c||!c.s)return rows;return rows.slice().sort((x,y)=>{const a=c.s(x),b=c.s(y);return(a>b?1:a<b?-1:0)*sortD})}
+function table(cols,rows,selSet,keyOf){
+  const all=rows.length&&rows.every(r=>selSet.has(keyOf(r)));rows=sortRows(rows,cols);const pages=Math.max(1,Math.ceil(rows.length/PS));if(page>=pages)page=pages-1;const pg=rows.slice(page*PS,page*PS+PS);
+  return`<div class="scroll"><table class="g"><thead><tr><th class="nos"><input type="checkbox" class="cb" id="selAll" ${all?'checked':''} aria-label="Select all"></th>${cols.map(c=>`<th class="${c.s?'':'nos'}" data-k="${c.k}">${c.h}${sortK===c.k?(sortD>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>
+  ${pg.map(r=>`<tr class="${selSet.has(keyOf(r))?'sel':''}" data-id="${esc(keyOf(r))}"><td><input type="checkbox" class="cb rs" ${selSet.has(keyOf(r))?'checked':''} aria-label="Select row"></td>${cols.map(c=>`<td class="${c.c||''}">${c.r(r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <div class="pager">${rows.length} records · Page ${page+1} of ${pages}<button class="btn s" data-pg="-1" ${page?'':'disabled'}>Previous</button><button class="btn s" data-pg="1" ${page<pages-1?'':'disabled'}>Next</button></div>`}
+const stat=s=>`<span class="st-${s}">${STL[s]}</span>`;
+function renderGrid(){
+  const vis=visible(),gs=groups(vis);
+  $('#cntV').textContent=gs.length;$('#cntB').textContent=findings.filter(open).length?groups(findings.filter(open)).length:'';$('#cntR').textContent=vis.length;$('#cntL').textContent=log.length;
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  const cnt={};findings.filter(open).filter(f=>!fAttr||f.a.id===fAttr).forEach(f=>cnt[f.issue]=(cnt[f.issue]||0)+1);
+  $('#issueChips').innerHTML=view==='log'||view==='board'?'':[['','All issues']].concat(Object.entries(ISS)).map(([k,l])=>`<button class="chip ${fIssue===k?'on':''}" data-i="${k}">${l}${k&&cnt[k]?' · '+cnt[k]:''}</button>`).join('');
+  $('#gridNote').textContent=view==='board'?'Each chip is one distinct wrong value and how many use cases hold it. Drag it onto the value it should be.':view==='triage'?'One wrong value at a time, biggest impact first. Each decision applies straight away and can be undone.':view==='value'?'Each row is one distinct wrong value. Correct it once and every use case holding it is fixed.':view==='record'?'Each row is one field on one use case. Use Review to see the full context.':'Applied corrections, newest first. Undo restores the previous values.';
+  if(!lastRun&&view!=='log'){$('#gridWrap').innerHTML='<div class="empty">Run validation to compare existing use cases with the configured values.</div>';return}
+  if(view==='board'){$('#gridWrap').innerHTML=renderBoard()}
+  else if(view==='triage'){$('#gridWrap').innerHTML=renderTriage()}
+  else if(view==='value'){
+    const cols=[{k:'a',h:'Attribute',s:g=>g.a.name,r:g=>esc(g.a.name)},{k:'cur',h:'Current value',s:g=>g.cur,r:g=>vchip(g.cur)},{k:'is',h:'Issue',s:g=>g.issue,r:g=>`<span class="tag t-${g.issue}" title="${esc(g.why)}">${ISS[g.issue]}</span>`},
+      {k:'n',h:'Use cases',c:'num',s:g=>g.n,r:g=>g.nOpen<g.n?`${g.nOpen} <span class="note">of ${g.n}</span>`:g.n},{k:'exp',h:'Corrected value',r:g=>sel(g.a,g.pick,`data-g="${esc(g.k)}"`)},{k:'cf',h:'Confidence',s:g=>g.conf,r:g=>conf(g.conf)},
+      {k:'act',h:'',c:'nw',r:g=>g.nOpen?`<button class="btn s p" data-apg="${esc(g.k)}" ${g.pick?'':'disabled'}>Apply to ${g.nOpen}</button> <button class="btn s" data-more="${esc(g.k)}">More</button>`:'<span class="st-applied">Resolved</span>'}];
+    $('#gridWrap').innerHTML=gs.length?table(cols,gs,selV,g=>g.k):'<div class="empty">Nothing matches these filters.</div>';
+  }else if(view==='record'){
+    const cols=[{k:'st',h:'Review status',s:f=>f.status,r:f=>stat(f.status)},{k:'id',h:'Use case ID',s:f=>f.uc.id,r:f=>f.uc.id},{k:'l',h:'List',s:f=>f.uc.list,r:f=>f.uc.list},{k:'n',h:'Use case',s:f=>f.uc.name,r:f=>esc(f.uc.name)},{k:'a',h:'Attribute',s:f=>f.a.name,r:f=>esc(f.a.name)},
+      {k:'cur',h:'Current value',s:f=>f.cur,r:f=>f.status==='applied'?`<s class="note">${esc(f.cur)||'(blank)'}</s> <span class="v good">${esc(f.newVal)}</span>`:vchip(f.cur)},{k:'is',h:'Issue',s:f=>f.issue,r:f=>`<span class="tag t-${f.issue}">${ISS[f.issue]}</span>`},
+      {k:'exp',h:'Corrected value',r:f=>open(f)?sel(f.a,f.pick,`data-f="${f.id}"`):'<span class="note">–</span>'},{k:'cf',h:'Confidence',s:f=>f.conf,r:f=>conf(f.conf)},{k:'rv',h:'',r:f=>`<button class="btn s" data-rv="${f.id}">Review</button>`}];
+    $('#gridWrap').innerHTML=vis.length?table(cols,vis,selR,f=>f.id):'<div class="empty">Nothing matches these filters.</div>';
+  }else{
+    $('#gridWrap').innerHTML=log.length?`<div class="scroll"><table class="g"><thead><tr>${['When','By','Use case ID','Use case','Attribute','From','To','Batch',''].map(h=>`<th class="nos">${h}</th>`).join('')}</tr></thead><tbody>${log.slice().reverse().slice(0,200).map(l=>`<tr><td style="white-space:nowrap">${fmt(l.at)}</td><td>${esc(l.by)}</td><td>${l.uc.id}</td><td>${esc(l.uc.name)}</td><td>${esc(l.a.name)}</td><td>${vchip(l.from)}</td><td><span class="v good">${esc(l.to)}</span></td><td>${l.batch}</td><td>${l.undone?'<span class="note">Undone</span>':`<button class="btn s" data-undo="${l.batch}">Undo batch</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No corrections applied yet.</div>';
+  }
+}
+function selectedFindings(){if(view==='value'){const gs=groups(findings);return gs.filter(g=>selV.has(g.k)).flatMap(g=>g.items.filter(open).map(f=>({f,to:groupPick[g.k]??g.sug})))}
+  return findings.filter(f=>selR.has(f.id)&&open(f)).map(f=>({f,to:f.pick}))}
+function renderBulk(){const b=$('#bulk'),n=view==='value'?selV.size:view==='record'?selR.size:0;if(!n){b.classList.remove('show');return}
+  const items=selectedFindings(),as=[...new Set(items.map(i=>i.f.a.id))],one=as.length===1?attrs.find(a=>a.id===as[0]):null,ready=items.filter(i=>i.to).length;
+  b.innerHTML=`<b>${n} selected</b><span class="note" style="color:inherit;opacity:.75">${items.length} fields, ${ready} with a corrected value</span>
+  ${one?`<select id="bulkSet" aria-label="Set value for all selected"><option value="">Set all to…</option>${optsFor(one).map(o=>`<option>${esc(o.value)}</option>`).join('')}</select>`:''}
+  <label><input type="checkbox" class="cb" id="rem" checked>Remember mappings for future loads</label>
+  <button class="btn" id="bKeep">Keep as is</button><button class="btn p" id="bApply" ${ready?'':'disabled'}>Review and apply ${ready}</button><button class="btn" id="bClr">Clear</button>`;b.classList.add('show')}
+
+/* ---------- apply / undo ---------- */
+let pendingApply=null,lastBatch=null;
+function confirmApply(items,remember){items=items.filter(i=>i.to);if(!items.length)return;pendingApply={items,remember};
+  const ucN=new Set(items.map(i=>i.f.uc.id)).size;
+  showModal(`<h2>Apply ${items.length} correction${items.length>1?'s':''}</h2><p class="note">${ucN} use case${ucN>1?'s':''} will be updated and a new version written to Version history. You can undo this batch from the change log.</p>
+  <div class="scroll" style="max-height:46vh;overflow:auto"><table class="g"><thead><tr><th class="nos">Use case ID</th><th class="nos">Use case</th><th class="nos">Attribute</th><th class="nos">Current</th><th class="nos">Corrected</th></tr></thead><tbody>
+  ${items.map(i=>`<tr><td>${i.f.uc.id}</td><td>${esc(i.f.uc.name)}</td><td>${esc(i.f.a.name)}</td><td>${vchip(i.f.cur)}</td><td><span class="v good">${esc(i.to)}</span></td></tr>`).join('')}</tbody></table></div>
+  ${remember?`<p class="note">Values like ${[...new Set(items.filter(i=>i.f.cur.trim()&&i.f.a.type!=='multi').map(i=>'“'+i.f.cur.trim()+'”'))].slice(0,3).map(esc).join(', ')||'these'} will be saved as aliases, so future loads map them automatically.</p>`:''}
+  <label class="f" style="margin:10px 0">Comment for the audit trail (optional)<input type="text" id="cmt" placeholder="For example: clean-up after Q4 load"></label>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn p" id="doApply">Apply ${items.length}</button></div>`)}
+function applyNow(){applyItems(pendingApply.items,pendingApply.remember,($('#cmt')||{}).value||'')}
+function applyItems(items,remember,cmt){const batch='B'+String(++batchN).padStart(3,'0'),at=new Date();
+  items.forEach(({f,to})=>{log.push({at,by:ME,uc:f.uc,a:f.a,from:f.cur,to,batch,cmt,fid:f.id});f.uc.v[f.a.id]=to;f.status='applied';f.newVal=to;
+    if(remember&&f.cur.trim()&&f.a.type!=='multi'&&f.issue!=='ms'){const o=opts.find(o=>o.attr===f.a.id&&o.value===to);if(o&&!o.aliases.includes(f.cur.trim())&&norm(f.cur)!==norm(to)&&!opts.some(x=>x.attr===f.a.id&&x.value===f.cur)){o.aliases.push(f.cur.trim());o.ub=ME;o.uo=fmt(at)}}});
+  lastBatch=batch;selV.clear();selR.clear();closeAll();render();toast(`${items.length} correction${items.length>1?'s':''} applied (${batch})`,true)}
+function undo(batch){log.filter(l=>l.batch===batch&&!l.undone).forEach(l=>{l.uc.v[l.a.id]=l.from;l.undone=true;const f=findings.find(f=>f.id===l.fid);if(f){f.status='pending';delete f.newVal}});render();toast(`Batch ${batch} undone. Values restored.`)}
+function decide(list,st){list.forEach(f=>{f.status=st;decisions[dkey(f.uc.id,f.a.id,f.cur)]=st==='pending'?undefined:st});selV.clear();selR.clear();closeAll();render();toast(`${list.length} field${list.length>1?'s':''} marked “${STL[st]}”`)}
+
+/* ---------- modal / drawer / toast ---------- */
+function showModal(h){$('#modal').innerHTML=h;$('#modal').classList.add('show');$('#ovl').classList.add('show');const i=$('#modal').querySelector('input,select,button');i&&i.focus()}
+function closeAll(){$('#modal').classList.remove('show');$('#drawer').classList.remove('show');$('#ovl').classList.remove('show')}
+let tt;function toast(m,u){$('#toastMsg').textContent=m;$('#toastUndo').style.display=u?'':'none';$('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('show'),6000)}
+let curF=null;
+function review(fid){const f=findings.find(x=>x.id===fid);if(!f)return;curF=f;const same=findings.filter(x=>open(x)&&x!==f&&x.a.id===f.a.id&&x.cur===f.cur).length;const ex=optsFor(f.a);
+  const others=attrs.filter(a=>a.id!==f.a.id).map(a=>{const v=f.uc.v[a.id]??'',bad=findings.some(x=>x.uc===f.uc&&x.a===a&&open(x));return`<dt>${esc(a.name)}</dt><dd>${bad?vchip(v):esc(v)||'<span class="note">(blank)</span>'}</dd>`}).join('');
+  $('#drawer').innerHTML=`<div class="row sp"><h2>Review field</h2><button class="btn s" data-close>Close</button></div>
+  <dl class="kv"><dt>Use case</dt><dd><b>${f.uc.id}</b> · ${esc(f.uc.name)}</dd><dt>List</dt><dd>${f.uc.list}</dd><dt>Attribute</dt><dd>${esc(f.a.name)} <span class="note">(${f.a.field}${f.a.req?', required':''}${f.a.type==='multi'?', multi-value':''})</span></dd><dt>Status</dt><dd>${stat(f.status)}</dd><dt>Current value</dt><dd>${vchip(f.cur)} <span class="tag t-${f.issue}">${ISS[f.issue]}</span></dd><dt>Why</dt><dd>${esc(f.why)}</dd></dl>
+  ${open(f)?`<h2 style="font-size:15px">Expected: one of ${ex.length} configured values</h2>
+  ${ex.map(o=>`<label class="opt"><input type="radio" name="pv" class="cb" value="${esc(o.value)}" ${o.value===f.pick?'checked':''}>${esc(o.value)}${o.value===f.sug?`<small>Suggested · ${f.conf}%</small>`:''}</label>`).join('')}
+  ${f.a.type==='multi'&&f.sug?`<label class="opt"><input type="radio" name="pv" class="cb" value="${esc(f.sug)}" ${f.pick===f.sug?'checked':''}>${esc(f.sug)}<small>Suggested · ${f.conf}%</small></label>`:''}
+  ${same?`<label style="display:flex;gap:8px;align-items:center;margin:12px 0"><input type="checkbox" class="cb" id="dSame" checked>Also apply to ${same} other use case${same>1?'s':''} holding “${esc(f.cur)||'(blank)'}”</label>`:''}
+  <label style="display:flex;gap:8px;align-items:center;margin:8px 0 16px"><input type="checkbox" class="cb" id="dRem" ${f.cur.trim()&&f.issue!=='ms'?'checked':''}>Remember this mapping for future loads</label>
+  <div class="row"><button class="btn p" id="dApply">Apply</button><button class="btn" id="dKeep">Keep as is</button><button class="btn" id="dClar">Needs clarification</button>${f.cur.trim()&&f.a.type!=='multi'?`<button class="btn l" id="dAdd">Add “${esc(f.cur.trim())}” as new option</button>`:''}</div>`
+  :`<p>${f.status==='applied'?`Corrected to <span class="v good">${esc(f.newVal)}</span>.`:'This field is resolved.'}</p><button class="btn" id="dReopen">Reopen for review</button>`}
+  <h2 style="font-size:15px;margin-top:22px">Other fields on this use case</h2><dl class="kv">${others}</dl>
+  <div class="row sp"><button class="btn" id="dPrev">Previous open</button><button class="btn" id="dNext">Next open</button></div>`;
+  $('#drawer').classList.add('show');$('#ovl').classList.add('show');$('#drawer').querySelector('button').focus()}
+function stepReview(d){const list=visible().filter(open);if(!list.length)return closeAll();let i=list.indexOf(curF);i=i<0?0:(i+d+list.length)%list.length;review(list[i].id)}
+
+/* ---------- mapping board ---------- */
+let selChip=null,dragChip=null,dragOpt=null;
+const bpick=g=>groupPick[g.k]??(g.conf>=80?g.sug:'');
+function boardAttr(){const op=findings.filter(open);if(fAttr&&op.some(f=>f.a.id===fAttr))return fAttr;const c={};op.forEach(f=>c[f.a.id]=(c[f.a.id]||0)+1);return Object.keys(c).sort((x,y)=>c[y]-c[x])[0]||''}
+function attrPick(cur){const c={};findings.filter(open).forEach(f=>c[f.a.id]=(c[f.a.id]||0)+1);
+  return`<div class="attrpick">${attrs.filter(a=>c[a.id]).map(a=>`<button class="chip ${cur===a.id?'on':''}" data-ba="${a.id}">${esc(a.name)} · ${c[a.id]}</button>`).join('')}</div>`}
+function renderBoard(){const aid=boardAttr();if(!aid)return'<div class="empty">No open mismatches. Everything checked matches the configured values.</div>';
+  const a=attrs.find(x=>x.id===aid),gs=groups(findings.filter(f=>open(f)&&f.status==='pending'&&f.a===a)),os=optsFor(a),isOpt=v=>os.some(o=>o.value===v);
+  const chip=g=>{const p=bpick(g),cls=p?(groupPick[g.k]===undefined?'sg':'mp'):'';
+    return`<button class="vc ${cls} ${selChip===g.k?'on':''}" draggable="true" data-chip="${esc(g.k)}" title="${esc(ISS[g.issue]+'. '+g.why)}"><i class="c-${g.issue}"></i>${g.cur.trim()?esc(g.cur):'<span class="hint">(blank)</span>'}${!p&&g.sug?`<span class="hint">${esc(g.sug)}? ${g.conf}%</span>`:''}${p&&!isOpt(p)?`<span class="hint">→ ${esc(p)}</span>`:''}<b>${g.nOpen}</b></button>`};
+  const zone=(id,t,sub,inner,cls='')=>`<div class="zone ${cls} ${selChip?'ready':''}" data-drop="${esc(id)}" tabindex="${selChip?0:-1}" role="button" aria-label="Move to ${esc(t)}"><div class="zh"><b>${esc(t)}</b><span>${sub}</span></div><div class="zc">${inner}</div></div>`;
+  const unm=gs.filter(g=>!bpick(g)||!isOpt(bpick(g))),mapped=gs.filter(g=>bpick(g)),uc=mapped.reduce((n,g)=>n+g.nOpen,0);
+  return attrPick(aid)+`<div class="board"><div>${zone('__none','Needs a decision',unm.length+' value'+(unm.length===1?'':'s'),unm.map(chip).join('')||'<span class="note">Every value has a home</span>','src')}
+    <div class="special">${zone('__keep','Keep as is','','')}${a.type!=='multi'?zone('__new','Add as option','',''):''}</div></div>
+    <div><div class="note" style="margin-bottom:8px">Allowed values for <b>${esc(a.name)}</b>. Drag a chip onto one, or select a chip and then select where it goes. Dashed chips were placed by suggestion.</div>
+    <div class="targets">${os.map(o=>{const cs=gs.filter(g=>bpick(g)===o.value),n=cs.reduce((n,g)=>n+g.nOpen,0);return zone(o.value,o.value,n?n+' to change':'',cs.map(chip).join(''))}).join('')}</div></div></div>
+    <div class="bfoot"><span class="note">${mapped.length} value${mapped.length===1?'':'s'} mapped · ${uc} use case${uc===1?'':'s'} will change</span><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="cb" id="bRem" checked>Remember mappings for future loads</label>
+    <button class="btn" id="bdSug" ${gs.some(g=>g.sug&&!bpick(g))?'':'disabled'}>Place remaining suggestions</button><button class="btn" id="bdReset">Reset</button><button class="btn p" id="bdApply" ${mapped.length?'':'disabled'}>Review and apply</button></div>`}
+function dropChip(k,target){const g=groups(findings).find(g=>g.k===k);selChip=null;if(!g)return renderGrid();
+  if(target==='__keep')return decide(g.items.filter(open),'exception');
+  if(target==='__new')return addAsOption(g.items[0]);
+  groupPick[k]=target==='__none'?'':target;renderGrid()}
+function boardGroups(){const aid=boardAttr();return groups(findings.filter(f=>open(f)&&f.status==='pending'&&f.a.id===aid))}
+function addAsOption(f){const now=fmt(new Date()),v=f.cur.trim();if(!v)return;
+  opts.push({id:oid++,attr:f.a.id,value:v,active:true,order:optsFor(f.a).length+1,aliases:[],repl:'',cb:ME,co:now,ub:ME,uo:now});closeAll();runValidation();toast(`“${v}” added to ${f.a.name}. Validation re-run.`)}
+
+/* ---------- triage ---------- */
+let tPos=0,tRem=true;const tPick={};
+function triQueue(){return groups(findings.filter(f=>f.status==='pending'&&(!fAttr||f.a.id===fAttr)&&(!fIssue||f.issue===fIssue))).sort((x,y)=>y.nOpen-x.nOpen)}
+function triCur(){const q=triQueue();if(tPos>=q.length)tPos=0;if(tPos<0)tPos=q.length-1;return q[tPos]}
+function renderTriage(){const q=triQueue(),tot=findings.length,done=findings.filter(f=>!open(f)).length;
+  const prog=`<div class="row sp"><b>${done} of ${tot} fields resolved</b><span class="note">${q.length} distinct value${q.length===1?'':'s'} left${fAttr?' in '+esc(attrs.find(a=>a.id===fAttr).name):''}</span></div><div class="prog"><b style="width:${tot?done/tot*100:0}%"></b></div>`;
+  if(!q.length)return prog+'<div class="empty">Nothing left to triage here. Choose another attribute or issue above, or check the change log.</div>';
+  const g=triCur(),os=optsFor(g.a),p=tPick[g.k]??g.sug,us=g.items.filter(open),addable=g.cur.trim()&&g.a.type!=='multi';
+  return prog+`<div class="tri"><div class="tcard" data-tk="${esc(g.k)}">
+   <div class="row sp"><div><span class="note">${tPos+1} of ${q.length}</span> · <b>${esc(g.a.name)}</b></div><span class="tag t-${g.issue}">${ISS[g.issue]}</span></div>
+   <div class="swap"><div class="from"><small>Found in ${us.length} use case${us.length===1?'':'s'}</small>${g.cur.trim()?esc(g.cur):'(blank)'}</div><span aria-hidden="true" style="font-size:28px;color:var(--mute)">→</span><div class="to"><small>${p?(p===g.sug?`Suggested · ${g.conf}% match`:'Your choice'):'Choose a value below'}</small>${p?esc(p):'?'}</div></div>
+   <p class="note">${esc(g.why)}.</p>
+   <div class="okeys">${os.map((o,i)=>`<button data-tp="${esc(o.value)}" class="${o.value===p?'on':''}">${i<9?`<kbd>${i+1}</kbd>`:''}${esc(o.value)}</button>`).join('')}</div>
+   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="cb" id="tRem" ${tRem?'checked':''}>Remember this mapping for future loads</label>
+   <div class="row" style="margin-top:16px"><button class="btn p" id="tOk" ${p?'':'disabled'}><kbd>Enter</kbd>Apply to ${us.length}</button><button class="btn" id="tKeep"><kbd>K</kbd>Keep as is</button><button class="btn" id="tClar"><kbd>C</kbd>Needs clarification</button>${addable?`<button class="btn" id="tAdd"><kbd>A</kbd>Add as option</button>`:''}<button class="btn" id="tSkip"><kbd>S</kbd>Skip</button><button class="btn l" id="tBack"><kbd>B</kbd>Back</button></div>
+  </div><div class="tside"><b>Affected use cases</b><ul>${us.slice(0,8).map(f=>`<li><b>${f.uc.id}</b> ${esc(f.uc.name)} <span class="note">${f.uc.list}</span></li>`).join('')}</ul>${us.length>8?`<span class="note">and ${us.length-8} more</span>`:''}</div></div>`}
+function triAct(k){const g=triCur();if(!g)return;const us=g.items.filter(open),p=tPick[g.k]??g.sug;
+  if(k==='ok'&&p)applyItems(us.map(f=>({f,to:p})),tRem,'Triage');
+  else if(k==='keep')decide(us,'exception');else if(k==='clar')decide(us,'clarify');
+  else if(k==='add'&&g.cur.trim()&&g.a.type!=='multi')addAsOption(us[0]);
+  else if(k==='skip'){tPos++;renderGrid()}else if(k==='back'){tPos--;renderGrid()}}
+function reorder(src,dst){const a=opts.find(o=>o.id===src),b=opts.find(o=>o.id===dst);if(!a||!b||a===b||a.attr!==b.attr)return;
+  const l=opts.filter(o=>o.attr===a.attr).sort((x,y)=>x.order-y.order).filter(o=>o!==a);l.splice(l.indexOf(b),0,a);l.forEach((o,i)=>o.order=i+1);a.ub=ME;a.uo=fmt(new Date());render();toast(`“${a.value}” moved to position ${a.order}`)}
+function toggleOpt(o){if(o.active)deactivate(o);else{o.active=true;o.repl='';o.ub=ME;o.uo=fmt(new Date());render();toast(`“${o.value}” is active again`)}}
+
+/* ---------- master reference ---------- */
+function renderAttrGrid(){const rs=attrs;
+  $('#attrGrid').innerHTML=`<div class="acards">${rs.map(a=>{const os=opts.filter(o=>o.attr===a.id).sort((x,y)=>x.order-y.order),m=findings.filter(f=>open(f)&&f.a===a).length;
+   return`<div class="acard ${a.active?'':'off'}"><div class="row sp" style="align-items:flex-start;flex-wrap:nowrap"><div><b>${esc(a.name)}</b><div class="note"><code>${esc(a.field)}</code></div></div><div class="row" style="flex-wrap:nowrap;align-items:center"><button class="sw ${a.active?'on':''}" data-aact="${a.id}" aria-label="Attribute active" title="${a.active?'Active':'Inactive'}"></button><button class="btn s" data-aed="${a.id}">Edit</button></div></div>
+   ${a.desc?`<div class="note">${esc(a.desc)}</div>`:''}
+   <div class="badges"><span class="tag t-ms">${a.req?'Required':'Optional'}</span><span class="tag t-ms">${a.type==='multi'?'Multiple values':'Single value'}</span><span class="tag t-ms">${a.lists.join(' + ')}</span>${lastRun&&m?`<a class="tag t-nl" href="#validation" data-fa="${a.id}">${m} to fix</a>`:lastRun?'<span class="tag t-fm">All valid</span>':''}</div>
+   <div class="zc">${os.map(o=>`<button class="oc ${o.active?'':'off'}" draggable="true" data-oc="${o.id}" title="${esc((o.active?'Select to deactivate':'Select to reactivate')+'. Drag to reorder.'+(o.aliases.length?' Aliases: '+o.aliases.join(', '):'')+(o.repl?' Replaced by '+o.repl:''))}">${esc(o.value)}${o.aliases.length?`<em>+${o.aliases.length} alias${o.aliases.length>1?'es':''}</em>`:''}</button>`).join('')}</div>
+   <form data-addopt="${a.id}"><input type="text" placeholder="Add an option" aria-label="New option for ${esc(a.name)}"><button class="btn s p">Add</button></form></div>`}).join('')}<button class="acard add" id="newAttrCard">+ New attribute</button></div>`;
+  const o=$('#optAttr').value,f=$('#optFilter').value,ra=$('#runAttr').value;
+  $('#optAttr').innerHTML=attrs.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');if(o)$('#optAttr').value=o;
+  $('#optFilter').innerHTML='<option value="">All attributes</option>'+attrs.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');$('#optFilter').value=f;
+  $('#runAttr').innerHTML='<option value="">All attributes</option>'+attrs.filter(a=>a.active).map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');$('#runAttr').value=ra;
+}
+function renderOptGrid(){const f=$('#optFilter').value,rs=opts.filter(o=>!f||o.attr===f).sort((x,y)=>attrs.findIndex(a=>a.id===x.attr)-attrs.findIndex(a=>a.id===y.attr)||x.order-y.order);
+  $('#optCount').textContent=rs.length+' records';
+  $('#optGrid').innerHTML=`<div class="scroll" style="max-height:520px;overflow:auto"><table class="g"><thead><tr>${['Attribute','Option','Active','Order','Aliases','Replaced by','Created by','Created on','Updated by','Updated on'].map(h=>`<th class="nos">${h}</th>`).join('')}</tr></thead><tbody>${rs.map(o=>`<tr><td>${esc(attrs.find(a=>a.id===o.attr).name)}</td><td>${esc(o.value)}</td><td><button class="sw ${o.active?'on':''}" data-oact="${o.id}" aria-label="Active"></button> ${o.active?'Active':'Inactive'}</td><td class="num"><input type="number" min="1" value="${o.order}" data-oord="${o.id}" style="width:64px;min-height:30px;padding:2px 6px" aria-label="Order"></td><td>${o.aliases.map(esc).join(', ')||'<span class="note">–</span>'}</td><td>${esc(o.repl)||'<span class="note">–</span>'}</td><td style="white-space:nowrap">${esc(o.cb)}</td><td style="white-space:nowrap">${o.co}</td><td style="white-space:nowrap">${esc(o.ub)}</td><td style="white-space:nowrap">${o.uo}</td></tr>`).join('')}</tbody></table></div>`}
+function attrForm(a){const isNew=!a;a=a||{name:'',field:'',type:'single',req:false,lists:['main','pipeline'],desc:''};
+  showModal(`<h2>${isNew?'New attribute':'Edit attribute'}</h2><p class="note">${isNew?'Adds a configurable field to every use case in the chosen lists. Its options drive validation on load, on create and in Data validation.':'Changes apply to new validations. Renaming keeps the use case field.'}</p>
+  <div class="grid2"><label class="f">Attribute name *<input type="text" id="aName" value="${esc(a.name)}" placeholder="For example: Data owner function"></label>
+  <label class="f">Use case field *<input type="text" id="aField" value="${esc(a.field)}" ${isNew?'':'readonly'} placeholder="data_owner_function"></label>
+  <label class="f">Selection<select id="aType"><option value="single" ${a.type==='single'?'selected':''}>Single value</option><option value="multi" ${a.type==='multi'?'selected':''}>Multiple values (separated by ;)</option></select></label>
+  <label class="f">Applies to lists<span class="row" style="padding:8px 0">${['main','pipeline'].map(l=>`<label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" class="cb" name="aList" value="${l}" ${a.lists.includes(l)?'checked':''}>${l}</label>`).join('')}</span></label></div>
+  <label class="f" style="margin-top:10px">Description<input type="text" id="aDesc" value="${esc(a.desc)}" placeholder="What this field captures and who maintains it"></label>
+  <label style="display:flex;gap:8px;align-items:center;margin:12px 0"><input type="checkbox" class="cb" id="aReq" ${a.req?'checked':''}>Required. A blank value is flagged as a mismatch.</label>
+  ${isNew?`<label class="f">Options, one per line, in display order *<textarea id="aOpts" rows="5" placeholder="Finance&#10;Risk&#10;Operations"></textarea></label>
+  <label class="f" style="margin-top:10px">Existing use cases<select id="aFill"><option value="">Leave blank and review in Data validation</option></select></label>
+  <label style="display:flex;gap:8px;align-items:center;margin:12px 0"><input type="checkbox" class="cb" id="aRun" checked>Run validation for this attribute after saving</label>`:''}
+  <div class="err" id="aErr"></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn p" id="aSave" data-id="${isNew?'':a.id}">${isNew?'Create attribute':'Save changes'}</button></div>`);
+  if(isNew){const upd=()=>{const ls=$('#aOpts').value.split('\n').map(s=>s.trim()).filter(Boolean),cur=$('#aFill').value;$('#aFill').innerHTML='<option value="">Leave blank and review in Data validation</option>'+ls.map(v=>`<option value="${esc(v)}" ${v===cur?'selected':''}>Set all to: ${esc(v)}</option>`).join('')};
+    $('#aOpts').addEventListener('input',upd);$('#aName').addEventListener('input',()=>{if(!$('#aField').dataset.t)$('#aField').value=norm($('#aName').value).replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40)});$('#aField').addEventListener('input',()=>$('#aField').dataset.t=1)}}
+function saveAttr(id){const name=$('#aName').value.trim(),field=$('#aField').value.trim(),lists=[...document.querySelectorAll('[name=aList]:checked')].map(i=>i.value),err=m=>$('#aErr').textContent=m;
+  if(!name)return err('Enter an attribute name.');if(!/^[a-z][a-z0-9_]*$/.test(field))return err('Use case field must start with a letter and use lowercase letters, digits and underscores.');if(!lists.length)return err('Choose at least one list.');
+  if(attrs.some(a=>a.id!==id&&norm(a.name)===norm(name)))return err('An attribute with this name already exists.');if(attrs.some(a=>a.id!==id&&a.field===field))return err('Another attribute already uses this field.');
+  const now=fmt(new Date());
+  if(id){Object.assign(attrs.find(a=>a.id===id),{name,type:$('#aType').value,req:$('#aReq').checked,lists,desc:$('#aDesc').value.trim()});closeAll();render();return toast('Attribute updated')}
+  const ls=[...new Set($('#aOpts').value.split('\n').map(s=>s.trim()).filter(Boolean))];if(!ls.length)return err('Add at least one option.');
+  const a={id:'A'+(attrs.length+1),name,field,type:$('#aType').value,req:$('#aReq').checked,lists,desc:$('#aDesc').value.trim(),active:true};attrs.push(a);
+  ls.forEach((v,i)=>opts.push({id:oid++,attr:a.id,value:v,active:true,order:i+1,aliases:[],repl:'',cb:ME,co:now,ub:ME,uo:now}));
+  const fill=$('#aFill').value;ucs.forEach(u=>{if(lists.includes(u.list))u.v[a.id]=fill});
+  const run=$('#aRun').checked;closeAll();render();toast(`Attribute “${name}” created with ${ls.length} options`);
+  if(run){$('#runAttr').value=a.id;location.hash='validation';runValidation()}}
+function addOption(){const a=$('#optAttr').value,v=$('#optVal').value.trim(),ord=+$('#optOrd').value||1;
+  if(!v)return $('#optErr').textContent='Enter the new option.';if(opts.some(o=>o.attr===a&&norm(o.value)===norm(v)))return $('#optErr').textContent='This attribute already has that option (or one that differs only in case or spacing).';
+  const now=fmt(new Date());opts.filter(o=>o.attr===a&&o.order>=ord).forEach(o=>o.order++);opts.push({id:oid++,attr:a,value:v,active:true,order:ord,aliases:[],repl:'',cb:ME,co:now,ub:ME,uo:now});
+  $('#optErr').textContent='';$('#optVal').value='';render();toast(`Option “${v}” added. Re-run validation to pick it up.`)}
+function deactivate(o){const used=ucs.filter(u=>u.v[o.attr]===o.value).length,a=attrs.find(a=>a.id===o.attr);
+  showModal(`<h2>Deactivate “${esc(o.value)}”</h2><p class="note">${used} use case${used===1?'':'s'} currently hold this value. They will show up in Data validation as “Inactive option”. Nothing is deleted.</p>
+  <label class="f">Replaced by (suggested as the correction)<select id="replSel"><option value="">No replacement</option>${optsFor(a).filter(x=>x!==o).map(x=>`<option>${esc(x.value)}</option>`).join('')}</select></label>
+  <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-close>Cancel</button><button class="btn p" id="doDeact" data-o="${o.id}">Deactivate</button></div>`)}
+
+/* ---------- routing + events ---------- */
+function route(){const p=location.hash.slice(1)==='master-reference'?'master-reference':'validation';document.querySelectorAll('.page').forEach(s=>s.classList.toggle('show',s.id==='p-'+p));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));$('#crumb').textContent=p==='validation'?'Data validation':'Master Reference';if(p!=='validation')$('#bulk').classList.remove('show');else renderBulk()}
+addEventListener('hashchange',route);
+$('#runBtn').onclick=runValidation;
+['#q','#showRes'].forEach(s=>$(s).addEventListener('input',()=>{page=0;renderGrid();renderBulk()}));
+$('#clearAttr').onclick=()=>{fAttr='';page=0;render()};
+$('#optFilter').onchange=renderOptGrid;$('#addOpt').onclick=addOption;$('#newAttrBtn').onclick=()=>attrForm();
+$('#toastUndo').onclick=()=>{if(lastBatch)undo(lastBatch);$('#toast').classList.remove('show')};
+$('#ovl').onclick=closeAll;addEventListener('keydown',e=>{if(e.key==='Escape'){selChip=null;closeAll();return}
+  const z=e.target.closest&&e.target.closest('[data-drop]');if(z&&selChip&&(e.key==='Enter'||e.key===' ')){e.preventDefault();return dropChip(selChip,z.dataset.drop)}
+  if(view!=='triage'||!$('#p-validation').classList.contains('show')||$('#modal').classList.contains('show')||$('#drawer').classList.contains('show')||/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)&&e.key==='Enter'||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey)return;
+  const k=e.key.toLowerCase(),m={enter:'ok',k:'keep',c:'clar',a:'add',s:'skip',arrowright:'skip',b:'back',arrowleft:'back'};
+  if(m[k]){e.preventDefault();triAct(m[k])}else if(/^[1-9]$/.test(k)){const g=triCur();const o=g&&optsFor(g.a)[+k-1];if(o){tPick[g.k]=o.value;renderGrid()}}});
+document.addEventListener('click',e=>{const z=e.target.closest('[data-drop]');if(z&&selChip&&!e.target.closest('[data-chip]'))dropChip(selChip,z.dataset.drop)});
+document.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('[data-chip],[data-oc]');if(!c)return;e.dataTransfer.setData('text/plain',c.textContent);e.dataTransfer.effectAllowed='move';if(c.dataset.chip)dragChip=c.dataset.chip;else dragOpt=+c.dataset.oc});
+document.addEventListener('dragover',e=>{const z=dragChip?e.target.closest('[data-drop]'):dragOpt?e.target.closest('[data-oc]'):null;if(!z)return;e.preventDefault();document.querySelectorAll('.over').forEach(x=>x!==z&&x.classList.remove('over'));z.classList.add('over')});
+document.addEventListener('drop',e=>{if(dragChip){const z=e.target.closest('[data-drop]');if(z){e.preventDefault();dropChip(dragChip,z.dataset.drop)}}else if(dragOpt){const t=e.target.closest('[data-oc]');if(t){e.preventDefault();reorder(dragOpt,+t.dataset.oc)}}dragChip=dragOpt=null});
+document.addEventListener('dragend',()=>{dragChip=dragOpt=null;document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'))});
+document.addEventListener('submit',e=>{const f=e.target.closest('[data-addopt]');if(!f)return;e.preventDefault();const a=attrs.find(x=>x.id===f.dataset.addopt),v=f.querySelector('input').value.trim();if(!v)return;
+  if(opts.some(o=>o.attr===a.id&&norm(o.value)===norm(v)))return toast(`${a.name} already has “${v}”`);const now=fmt(new Date());
+  opts.push({id:oid++,attr:a.id,value:v,active:true,order:opts.filter(o=>o.attr===a.id).length+1,aliases:[],repl:'',cb:ME,co:now,ub:ME,uo:now});render();toast(`“${v}” added to ${a.name}. Re-run validation to pick it up.`)});
+document.addEventListener('change',e=>{if(e.target.id==='tRem')tRem=e.target.checked});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.g!==undefined){groupPick[t.dataset.g]=t.value;renderGrid();renderBulk()}
+  else if(t.dataset.f){findings.find(f=>f.id===t.dataset.f).pick=t.value;renderBulk()}
+  else if(t.id==='bulkSet'&&t.value){const v=t.value;if(view==='value')selV.forEach(k=>groupPick[k]=v);else findings.filter(f=>selR.has(f.id)).forEach(f=>f.pick=v);renderGrid();renderBulk()}
+  else if(t.dataset.oord){const o=opts.find(o=>o.id===+t.dataset.oord);o.order=+t.value||1;o.ub=ME;o.uo=fmt(new Date());renderOptGrid()}
+  else if(t.name==='pv'&&curF)curF.pick=t.value;
+  else if(t.id==='selAll'||t.classList.contains('rs')){const S=view==='value'?selV:selR;
+    if(t.id==='selAll'){const vis=visible(),keys=view==='value'?groups(vis).filter(g=>g.nOpen).map(g=>g.k):vis.filter(open).map(f=>f.id);t.checked?keys.forEach(k=>S.add(k)):S.clear()}
+    else{const k=t.closest('tr').dataset.id;t.checked?S.add(k):S.delete(k)}renderGrid();renderBulk()}});
+document.addEventListener('click',e=>{const t=e.target.closest('button,a');if(!t)return;const d=t.dataset;
+  if(d.v){view=d.v;page=0;sortK='';renderGrid();renderBulk();if(view==='triage')t.blur()}
+  else if(d.a){fAttr=fAttr===d.a?'':d.a;page=0;tPos=0;selChip=null;render()}
+  else if(d.i!==undefined){fIssue=d.i;page=0;tPos=0;renderGrid();renderBulk()}
+  else if(d.pg){page+=+d.pg;renderGrid()}
+  else if(d.apg){const g=groups(findings).find(g=>g.k===d.apg);confirmApply(g.items.filter(open).map(f=>({f,to:groupPick[g.k]??g.sug})),true)}
+  else if(d.more){const g=groups(findings).find(g=>g.k===d.more);showModal(`<h2>${esc(g.a.name)}: ${g.cur.trim()?'“'+esc(g.cur)+'”':'(blank)'}</h2><p class="note">${g.nOpen} open use case${g.nOpen>1?'s':''}. ${esc(g.why)}.</p><div class="row" style="flex-direction:column;align-items:stretch">
+    <button class="btn" id="mKeep" data-gk="${esc(g.k)}">Keep as is for all ${g.nOpen} (exception)</button><button class="btn" id="mClar" data-gk="${esc(g.k)}">Mark ${g.nOpen} as needing clarification</button>
+    ${g.cur.trim()&&g.a.type!=='multi'?`<button class="btn" id="mAdd" data-gk="${esc(g.k)}">Add “${esc(g.cur.trim())}” as a new ${esc(g.a.name)} option</button>`:''}<button class="btn" id="mList" data-gk="${esc(g.k)}">See the use cases</button><button class="btn" data-close>Cancel</button></div>`)}
+  else if(d.rv)review(d.rv);
+  else if(d.undo)undo(d.undo);
+  else if(d.close!==undefined)closeAll();
+  else if(d.fa){fAttr=d.fa}
+  else if(d.aed)attrForm(attrs.find(a=>a.id===d.aed));
+  else if(d.aact){const a=attrs.find(a=>a.id===d.aact);a.active=!a.active;render();toast(`${a.name} ${a.active?'activated':'deactivated'}. Inactive attributes are skipped by validation.`)}
+  else if(d.oact)toggleOpt(opts.find(o=>o.id===+d.oact));
+  else if(d.oc)toggleOpt(opts.find(o=>o.id===+d.oc));
+  else if(d.chip){selChip=selChip===d.chip?null:d.chip;renderGrid()}
+  else if(d.ba){fAttr=d.ba;selChip=null;tPos=0;render()}
+  else if(d.tp){const k=t.closest('[data-tk]').dataset.tk;tPick[k]=d.tp;renderGrid()}
+  switch(t.id){
+    case'bApply':confirmApply(selectedFindings(),$('#rem').checked);break;
+    case'bKeep':decide(selectedFindings().map(i=>i.f),'exception');break;
+    case'bClr':selV.clear();selR.clear();renderGrid();renderBulk();break;
+    case'doApply':applyNow();break;
+    case'aSave':saveAttr(t.dataset.id);break;
+    case'doDeact':{const o=opts.find(o=>o.id===+t.dataset.o);o.active=false;o.repl=$('#replSel').value;o.ub=ME;o.uo=fmt(new Date());closeAll();render();toast(`“${o.value}” deactivated. Re-run validation to flag use cases that hold it.`);break}
+    case'mKeep':case'mClar':{const g=groups(findings).find(g=>g.k===t.dataset.gk);decide(g.items.filter(open),t.id==='mKeep'?'exception':'clarify');break}
+    case'mList':{const g=groups(findings).find(g=>g.k===t.dataset.gk);closeAll();view='record';$('#q').value=g.cur;fAttr=g.a.id;page=0;render();break}
+    case'mAdd':case'dAdd':addAsOption(t.id==='dAdd'?curF:groups(findings).find(g=>g.k===t.dataset.gk).items[0]);break;
+    case'newAttrCard':attrForm();break;
+    case'bdApply':{const items=boardGroups().filter(g=>bpick(g)).flatMap(g=>g.items.filter(open).map(f=>({f,to:bpick(g)})));confirmApply(items,$('#bRem').checked);break}
+    case'bdSug':boardGroups().forEach(g=>{if(g.sug&&!bpick(g))groupPick[g.k]=g.sug});renderGrid();break;
+    case'bdReset':boardGroups().forEach(g=>delete groupPick[g.k]);selChip=null;renderGrid();break;
+    case'tOk':triAct('ok');break;case'tKeep':triAct('keep');break;case'tClar':triAct('clar');break;case'tAdd':triAct('add');break;case'tSkip':triAct('skip');break;case'tBack':triAct('back');break;
+    case'dApply':{const items=[{f:curF,to:curF.pick}];if($('#dSame')?.checked)findings.filter(x=>open(x)&&x!==curF&&x.a===curF.a&&x.cur===curF.cur).forEach(x=>items.push({f:x,to:curF.pick}));if(!curF.pick)return;closeAll();confirmApply(items,$('#dRem')?.checked);break}
+    case'dKeep':decide([curF],'exception');break;
+    case'dClar':decide([curF],'clarify');break;
+    case'dReopen':decide([curF],'pending');break;
+    case'dNext':stepReview(1);break;case'dPrev':stepReview(-1);break;
+  }});
+document.addEventListener('click',e=>{const th=e.target.closest('th[data-k]');if(!th||th.classList.contains('nos'))return;const k=th.dataset.k;sortD=sortK===k?-sortD:1;sortK=k;renderGrid()});
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-fa]');if(a){fAttr=a.dataset.fa;view='board';setTimeout(render)}});
+render();route();runValidation();
+}
+</script>
+</body>
+</html>
